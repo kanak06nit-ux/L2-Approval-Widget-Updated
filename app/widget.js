@@ -86,13 +86,13 @@ function monthKey(raw) {
   const s=String(raw).trim();
   let m=s.match(/^(\d{4})-(\d{1,2})/);
   if (m) return `${m[1]}-${String(m[2]).padStart(2,"0")}`;
-  m=s.match(/^(\d{1,2})[-\s]([A-Za-z]{3})[-\s,]?(\d{4})$/);
+  m = s.match(/^(\d{1,2})[-\s]([A-Za-z]{3})[-\s,]?(\d{4})$/);
   if (m) {
     const months=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
     const ix=months.indexOf(m[2].toLowerCase());
     if(ix>=0) return `${m[3]}-${String(ix+1).padStart(2,"0")}`;
   }
-  m=s.match(/^([A-Za-z]{3})[-\s](\d{4})$/);
+  m = s.match(/^([A-Za-z]{3})[-\s](\d{4})$/);
   if (m) {
     const months=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
     const ix=months.indexOf(m[1].toLowerCase());
@@ -406,103 +406,52 @@ function setup() {
 let zohoSdkReady = false;
 let zohoSdkLoading = false;
 
-function loadZohoSDK() {
-  if (zohoSdkLoading || zohoSdkReady) return;
+async function initialiseL2Widget() {
+    if (zohoSdkLoading || zohoSdkReady) return;
 
-  zohoSdkLoading = true;
-  console.log("[L2] Loading Zoho People SDK...");
+    zohoSdkLoading = true;
 
-  const sdk = document.createElement("script");
-  sdk.src = "https://static.zohocdn.com/zp5/widgets/zpwidgetsdk.min.js";
-
-  sdk.onload = function () {
-    console.log("[L2] Zoho SDK script loaded.");
-
-    if (!window.ZOHO?.embeddedApp || !window.ZOHO?.People?.API) {
-      zohoSdkLoading = false;
-      console.error("[L2] Zoho SDK APIs are unavailable.");
-      setNotice("Zoho People SDK APIs are unavailable.", "error");
-      return;
-    }
-
-    console.log("[L2] Calling embeddedApp.init()...");
-
-    let initPromise;
+    console.log("[L2] Page loaded:", window.location.href);
+    console.log("[L2] Referrer:", document.referrer);
+    console.log("[L2] Inside iframe:", window.self !== window.top);
 
     try {
-      initPromise = ZOHO.embeddedApp.init();
-    } catch (error) {
-      zohoSdkLoading = false;
-      console.error("[L2] SDK init threw an error:", error);
-      setNotice("Zoho SDK initialisation failed: " + (error.message || error), "error");
-      return;
-    }
+        // Confirm that the SDK script has loaded.
+        if (!window.ZOHO?.embeddedApp || !window.ZOHO?.People?.API) {
+            throw new Error("Zoho People SDK is unavailable.");
+        }
 
-    // Diagnostic only: do not mark the SDK ready if init is still pending.
-    const timeoutId = setTimeout(() => {
-      if (!zohoSdkReady) {
-        console.error("[L2] SDK init has not resolved after 15 seconds.");
-        setNotice(
-          "Zoho SDK initialisation is still pending. No People API calls have been made. Please check the Web Tab bridge.",
-          "error"
-        );
-      }
-    }, 15000);
+        console.log("[L2] Calling embeddedApp.init()...");
 
-    Promise.resolve(initPromise)
-      .then(async function () {
-        clearTimeout(timeoutId);
+        // Initialize the SDK before making any People API calls.
+        await ZOHO.embeddedApp.init();
 
         zohoSdkReady = true;
-        zohoSdkLoading = false;
 
         console.log("[L2] SDK INITIALISED SUCCESSFULLY.");
 
-        try {
-          await discoverFields();
-          await reloadJobs(true);
-        } catch (error) {
-          console.error("[L2] Dashboard loading failed:", error);
-          setNotice("Dashboard loading failed: " + (error.message || error), "error");
-        }
-      })
-      .catch(function (error) {
-        clearTimeout(timeoutId);
-        zohoSdkLoading = false;
+        // Bind dashboard events only once.
+        setup();
 
-        console.error("[L2] SDK initialisation rejected:", error);
+        // Discover actual form fields.
+        await discoverFields();
+
+        // Fetch jobs only after successful initialization.
+        await reloadJobs(true);
+
+    } catch (error) {
+        console.error("[L2] SDK initialisation failed:", error);
 
         setNotice(
-          "Zoho SDK initialisation failed: " + (error.message || String(error)),
-          "error"
+            "Zoho SDK initialisation failed: " +
+            (error?.message || String(error)),
+            "error"
         );
-      });
-  };
 
-  sdk.onerror = function () {
-    zohoSdkLoading = false;
-    console.error("[L2] Zoho SDK script failed to load.");
-    setNotice("Unable to load Zoho People SDK.", "error");
-  };
-
-  document.head.appendChild(sdk);
+    } finally {
+        zohoSdkLoading = false;
+    }
 }
 
-function initialiseL2Widget() {
-  setup();
-
-  console.log("[L2] Page loaded:", window.location.href);
-  console.log("[L2] Referrer:", document.referrer);
-  console.log("[L2] Inside iframe:", window.self !== window.top);
-
-  setTimeout(loadZohoSDK, 2000);
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initialiseL2Widget, {
-    once: true
-  });
-} else {
-  initialiseL2Widget();
-}
-
+// Initialize after the page and static SDK script have loaded.
+window.addEventListener("load", initialiseL2Widget, { once: true });
