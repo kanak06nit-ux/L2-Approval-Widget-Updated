@@ -401,71 +401,70 @@ function setup() {
 }
 
 
+
 let zohoSdkReady = false;
-let refreshInProgress = false;
 
-async function initialiseL2Widget() {
-  setup();
+function loadZohoSDK() {
+  console.log("[L2] Waiting for Zoho Web Tab bridge...");
 
-  console.log("========== L2 WIDGET DIAGNOSTICS ==========");
-  console.log("Page URL:", window.location.href);
-  console.log("Referrer:", document.referrer);
-  console.log("Inside iframe:", window.self !== window.top);
-  console.log("Parent accessible:", (() => {
+  const sdk = document.createElement("script");
+
+  sdk.src = "https://static.zohocdn.com/zp5/widgets/zpwidgetsdk.min.js";
+
+  sdk.onload = async function () {
+    console.log("[L2] Zoho SDK script loaded.");
+
     try {
-      return !!window.parent && !!window.parent.location.href;
-    } catch (e) {
-      return "Cross-origin (expected)";
-    }
-  })());
-  console.log("ZOHO available:", !!window.ZOHO);
-  console.log("Embedded app available:", !!window.ZOHO?.embeddedApp);
-  console.log("People API available:", !!window.ZOHO?.People?.API);
+      if (!window.ZOHO?.embeddedApp || !window.ZOHO?.People?.API) {
+        throw new Error("Zoho SDK APIs are unavailable.");
+      }
 
-  try {
-    if (!window.ZOHO?.embeddedApp) {
-      throw new Error("Zoho SDK did not load.");
-    }
+      console.log("[L2] Initialising embedded application...");
 
-    if (!window.ZOHO?.People?.API) {
-      throw new Error("Zoho People API is unavailable.");
-    }
+      await ZOHO.embeddedApp.init();
 
-    console.log("[L2] Starting embeddedApp.init()");
+      zohoSdkReady = true;
 
-    await ZOHO.embeddedApp.init();
+      console.log("[L2] SDK INITIALISED SUCCESSFULLY.");
 
-    zohoSdkReady = true;
+      await discoverFields();
+      await reloadJobs(true);
 
-    console.log("[L2] embeddedApp.init() completed successfully.");
+    } catch (error) {
+      console.error("[L2] SDK initialisation failed:", error);
 
-    console.log("[L2] Discovering form fields...");
-    await discoverFields();
-
-    console.log("[L2] Loading Field Service Jobs...");
-    await reloadJobs(true);
-
-  } catch (error) {
-    zohoSdkReady = false;
-
-    console.error("[L2] INITIALISATION FAILED:", error);
-
-    const message = error?.message || String(error);
-
-    if (/parentwindow reference not found/i.test(message)) {
       setNotice(
-        "Zoho People SDK cannot communicate with the parent Web Tab. The SDK bridge is failing before records can be fetched. Check the Web Tab integration.",
+        "Zoho SDK initialisation failed: " +
+        (error.message || String(error)),
         "error"
       );
-    } else {
-      setNotice("Widget initialisation failed: " + message, "error");
     }
-  }
+  };
+
+  sdk.onerror = function () {
+    setNotice("Unable to load Zoho People SDK.", "error");
+    console.error("[L2] SDK script failed to load.");
+  };
+
+  document.head.appendChild(sdk);
+}
+
+function initialiseL2Widget() {
+  setup();
+
+  console.log("[L2] Page loaded:", window.location.href);
+  console.log("[L2] Referrer:", document.referrer);
+  console.log("[L2] Inside iframe:", window.self !== window.top);
+
+  setTimeout(loadZohoSDK, 2000);
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initialiseL2Widget, { once: true });
+  document.addEventListener("DOMContentLoaded", initialiseL2Widget, {
+    once: true
+  });
 } else {
   initialiseL2Widget();
 }
+
 
