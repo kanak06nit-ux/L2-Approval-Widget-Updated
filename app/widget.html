@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L2 Approval Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://static.zohocdn.com/zp5/widgets/zpwidgetsdk.min.js"></script>
+  <script src="widget.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">FIELD SERVICE OPERATIONS</p>
+        <h1>L2 Approval Dashboard</h1>
+        <p class="subtitle">Review jobs approved by L1 and awaiting Finance approval.</p>
+      </div>
+      <button id="refreshBtn" class="btn btn-primary" type="button">↻ Refresh</button>
+    </header>
+
+    <div id="statusMessage" class="notice info">Connecting to Zoho People…</div>
+
+    <section class="filters">
+      <label>Work month
+        <input type="month" id="monthFilter">
+      </label>
+      <label>Employee
+        <select id="employeeFilter"><option value="">All employees</option></select>
+      </label>
+      <label>Search job / employee
+        <input type="search" id="searchFilter" placeholder="Search…">
+      </label>
+    </section>
+
+    <section class="metrics">
+      <article class="metric"><span>Employees awaiting L2</span><strong id="employeeCount">0</strong></article>
+      <article class="metric"><span>Jobs pending L2</span><strong id="jobCount">0</strong></article>
+      <article class="metric"><span>Total hours</span><strong id="hoursTotal">0.0</strong></article>
+      <article class="metric"><span>Total job cost</span><strong id="costTotal">AED 0.00</strong></article>
+    </section>
+
+    <section id="listView">
+      <div class="section-title">
+        <div><p class="eyebrow">L1 APPROVED · FINANCE QUEUE</p><h2>Employees awaiting L2 approval</h2></div>
+        <span class="pill" id="recordCount">0 records</span>
+      </div>
+      <div class="table-card">
+        <div class="table-scroll">
+          <table>
+            <thead><tr>
+              <th>Employee</th><th>Job count</th><th>Normal hrs</th><th>OT hrs</th>
+              <th>Total hrs</th><th>Total amount (AED)</th><th>Status</th><th>Review</th>
+            </tr></thead>
+            <tbody id="summaryRows"><tr><td colspan="8" class="empty">Loading jobs…</td></tr></tbody>
+            <tfoot id="summaryFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="section-title section-spaced">
+        <div><p class="eyebrow">JOB REGISTER</p><h2>Pending L2 jobs</h2></div>
+        <span class="muted">Select a job to review its daily entries and cost breakdown.</span>
+      </div>
+      <div class="table-card">
+        <div class="table-scroll">
+          <table>
+            <thead><tr>
+              <th>Job</th><th>Employee</th><th>Work month</th><th>Normal hrs</th>
+              <th>OT hrs</th><th>Total hrs</th><th>Job cost</th><th>Status</th><th>Action</th>
+            </tr></thead>
+            <tbody id="jobRows"><tr><td colspan="9" class="empty">Loading jobs…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="detailView" class="hidden"></section>
+    <footer><span>L2 Approval Dashboard</span><span>Live records from Zoho People · Field Service Job</span></footer>
+  </main>
+</body>
+</html>
