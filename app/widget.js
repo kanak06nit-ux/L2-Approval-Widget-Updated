@@ -348,8 +348,15 @@ async function performDecision(action) {
 }
 
 async function reloadJobs(showMessage=true) {
-  if(state.busy) return;
-  $("refreshBtn").disabled=true;
+  if (state.busy || refreshInProgress) return;
+
+if (!zohoSdkReady) {
+  setNotice("Zoho SDK is not connected. Reopen the Web Tab and check initialisation.", "error");
+  return;
+}
+
+refreshInProgress = true;
+$("refreshBtn").disabled = true;
   if(showMessage) setNotice("Fetching Field Service Jobs from Zoho People…");
   try{
     const raw=await fetchAllJobs();
@@ -359,13 +366,20 @@ async function reloadJobs(showMessage=true) {
     render();
     if(showMessage) setNotice(`Loaded ${raw.length} Field Service Job records. ${pending.length} currently have status “${CONFIG.pendingStatus}”.${noIds?` Warning: ${noIds} pending records did not expose a record ID.`:""}`, noIds?"warning":"success");
   }catch(e){
-    console.error("L2 job fetch failed",e);
-    setNotice(`Could not fetch Field Service Job records: ${e.message||String(e)}. Verify the form link name and widget user's read permission.`, "error");
-    $("summaryRows").innerHTML=`<tr><td colspan="8" class="empty">Unable to load records.</td></tr>`;
-    $("jobRows").innerHTML=`<tr><td colspan="9" class="empty">Unable to load records.</td></tr>`;
-  }finally{
-    $("refreshBtn").disabled=false;
-  }
+    const message = e?.message || String(e);
+
+if (/parentwindow reference not found/i.test(message)) {
+  setNotice(
+    "Zoho People SDK parent-window communication failed. This is an SDK/Web Tab integration issue, not a confirmed form permission error.",
+    "error"
+  );
+} else {
+  setNotice("Could not fetch Field Service Jobs: " + message, "error");
+}
+  }finally {
+  refreshInProgress = false;
+  $("refreshBtn").disabled = false;
+}
 }
 
 function setup() {
