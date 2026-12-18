@@ -386,15 +386,72 @@ function setup() {
   });
 }
 
-document.addEventListener("DOMContentLoaded",async()=>{
+
+let zohoSdkReady = false;
+let refreshInProgress = false;
+
+async function initialiseL2Widget() {
   setup();
-  try{
-    if(!window.ZOHO || !ZOHO.embeddedApp) throw new Error("Zoho People widget SDK did not load. Open this page inside Zoho People.");
+
+  console.log("========== L2 WIDGET DIAGNOSTICS ==========");
+  console.log("Page URL:", window.location.href);
+  console.log("Referrer:", document.referrer);
+  console.log("Inside iframe:", window.self !== window.top);
+  console.log("Parent accessible:", (() => {
+    try {
+      return !!window.parent && !!window.parent.location.href;
+    } catch (e) {
+      return "Cross-origin (expected)";
+    }
+  })());
+  console.log("ZOHO available:", !!window.ZOHO);
+  console.log("Embedded app available:", !!window.ZOHO?.embeddedApp);
+  console.log("People API available:", !!window.ZOHO?.People?.API);
+
+  try {
+    if (!window.ZOHO?.embeddedApp) {
+      throw new Error("Zoho SDK did not load.");
+    }
+
+    if (!window.ZOHO?.People?.API) {
+      throw new Error("Zoho People API is unavailable.");
+    }
+
+    console.log("[L2] Starting embeddedApp.init()");
+
     await ZOHO.embeddedApp.init();
+
+    zohoSdkReady = true;
+
+    console.log("[L2] embeddedApp.init() completed successfully.");
+
+    console.log("[L2] Discovering form fields...");
     await discoverFields();
+
+    console.log("[L2] Loading Field Service Jobs...");
     await reloadJobs(true);
-  }catch(e){
-    console.error("Widget initialization failed",e);
-    setNotice(e.message||String(e),"error");
+
+  } catch (error) {
+    zohoSdkReady = false;
+
+    console.error("[L2] INITIALISATION FAILED:", error);
+
+    const message = error?.message || String(error);
+
+    if (/parentwindow reference not found/i.test(message)) {
+      setNotice(
+        "Zoho People SDK cannot communicate with the parent Web Tab. The SDK bridge is failing before records can be fetched. Check the Web Tab integration.",
+        "error"
+      );
+    } else {
+      setNotice("Widget initialisation failed: " + message, "error");
+    }
   }
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initialiseL2Widget, { once: true });
+} else {
+  initialiseL2Widget();
+}
+
